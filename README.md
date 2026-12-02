@@ -86,7 +86,7 @@ Layout e UX espelhados nos componentes de CRUD do Farm-Fin:
 
 5. **Acesso:**
    - Local: `http://127.0.0.1:8000/`
-   - Produção: [https://trabalho-paraiba-1.onrender.com](https://trabalho-paraiba-1.onrender.com)
+   - Produção: [https://notavision-paraiba-n3.onrender.com/](https://notavision-paraiba-n3.onrender.com/)
 
 ---
 
