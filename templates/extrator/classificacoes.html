@@ -323,9 +323,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (res.sucesso) {
                 window.showToast('success', 'Salvo!', res.mensagem || 'Classificação salva com sucesso.');
                 fecharModal();
-                carregarDados(false);
+                searchInput.value = '';
+                filtroTipo.value = '';
+                checkInativos.checked = false;
+                carregarDados(true);
             } else {
-                window.showToast('error', 'Falha ao Salvar', res.erro || 'Erro ao processar.');
+                window.showToast('error', 'Falha ao Salvar', res.erro || res.error || 'Erro ao processar.');
             }
         } catch (err) {
             btnSalvar.disabled = false;

@@ -26,7 +26,10 @@ def parse_decimal_safe(val_str):
         return Decimal('0.00')
     cleaned = str(val_str).replace('R$', '').replace(' ', '').strip()
     if ',' in cleaned and '.' in cleaned:
-        cleaned = cleaned.replace('.', '').replace(',', '.')
+        if cleaned.rfind(',') > cleaned.rfind('.'):
+            cleaned = cleaned.replace('.', '').replace(',', '.')
+        else:
+            cleaned = cleaned.replace(',', '')
     elif ',' in cleaned:
         cleaned = cleaned.replace(',', '.')
     try:
@@ -44,6 +47,33 @@ def parse_date_safe(date_str):
         except ValueError:
             pass
     return datetime.today().date()
+
+def campos_pendentes_nota(dados):
+    if not isinstance(dados, dict):
+        return ['dados da nota']
+    fornecedor = dados.get('Fornecedor')
+    fornecedor = fornecedor if isinstance(fornecedor, dict) else {}
+    obrigatorios = {
+        'razão social do emitente': fornecedor.get('Razão Social'),
+        'CNPJ do emitente': fornecedor.get('CNPJ'),
+        'número da nota': dados.get('Número da Nota Fiscal'),
+        'data de emissão': dados.get('Data de Emissão'),
+        'valor total': dados.get('Valor Total'),
+    }
+    faltantes = [nome for nome, valor in obrigatorios.items()
+                 if valor is None or str(valor).strip().lower() in ('', '-', 's/n', 'null')]
+    if 'data de emissão' not in faltantes:
+        emissao = str(obrigatorios['data de emissão']).strip()
+        try:
+            datetime.strptime(emissao, '%Y-%m-%d' if '-' in emissao and len(emissao.split('-')[0]) == 4 else '%d/%m/%Y')
+        except ValueError:
+            faltantes.append('data de emissão')
+    if 'valor total' not in faltantes:
+        valor = parse_decimal_safe(obrigatorios['valor total'])
+        if not valor.is_finite() or valor <= 0:
+            faltantes.append('valor total')
+    return faltantes
+
 
 # --- VIEWS DA ETAPA 1 E DASHBOARD ---
 def index(request):
@@ -139,6 +169,8 @@ def extrair_dados(request):
 
         # Modo heurístico / exemplo
         if not api_key:
+            if pdf_file.name != 'DANFE_000084682_IGUACU_teste_professor.pdf':
+                return JsonResponse({'erro': 'Configure uma chave Gemini na engrenagem para extrair sua nota fiscal.'}, status=503)
             import time
             time.sleep(1.0)
             file_lower = pdf_file.name.lower()
@@ -195,10 +227,31 @@ def extrair_dados(request):
         pdf = pdf_file.read()
         if not pdf.startswith(b'%PDF-'):
             return JsonResponse({'erro': 'O arquivo enviado não é um PDF válido.'}, status=400)
+        texto = {'type': ['string', 'null']}
+        campos = {
+            'Fornecedor': {'type': 'object', 'properties': {
+                'Razão Social': texto, 'Fantasia': texto, 'CNPJ': texto,
+            }, 'required': ['Razão Social', 'CNPJ']},
+            'Faturado': {'type': 'object', 'properties': {
+                'Nome Completo': texto, 'CPF': texto,
+            }},
+            **{campo: texto for campo in (
+                'Número da Nota Fiscal', 'Data de Emissão', 'Data de Vencimento',
+                'Descrição dos Produtos', 'Valor Total',
+            )},
+            'Quantidade de Parcelas': {'type': ['integer', 'null']},
+            'CLASSIFICAÇÃO': {'type': 'object', 'properties': {
+                'categoria': {'type': 'string'},
+                'termos_detectados': {'type': 'array', 'items': {'type': 'string'}},
+            }, 'required': ['categoria']},
+        }
+        schema = {'type': 'object', 'properties': campos, 'required': list(campos)}
+
         try:
             prompt = """
             Analise a nota fiscal em anexo e extraia os seguintes dados em formato JSON estrito:
-            - Fornecedor: (Razão Social, Fantasia, CNPJ)
+            - Fornecedor: use exatamente as chaves Razão Social, Fantasia e CNPJ.
+              Localize esses dados no quadro do emitente da DANFE.
             - Faturado: (Nome Completo, CPF)
             - Número da Nota Fiscal
             - Data de Emissão
@@ -209,22 +262,28 @@ def extrair_dados(request):
             - CLASSIFICAÇÃO: Interprete a despesa com base nos produtos usando uma destas categorias:
               "INSUMOS AGRÍCOLAS", "MANUTENÇÃO E OPERAÇÃO", "RECURSOS HUMANOS", "SERVIÇOS OPERACIONAIS", "INFRAESTRUTURA E UTILIDADES", "ADMINISTRATIVAS", "SEGUROS E PROTEÇÃO", "IMPOSTOS E TAXAS", "INVESTIMENTOS". (Retorne como um objeto: {"categoria": "...", "termos_detectados": ["..."]})
 
-            Retorne APENAS o JSON válido.
+            Preserve o número da nota como texto, com zeros à esquerda. Use datas DD/MM/AAAA
+            e valores decimais sem separador de milhar. Use null quando o dado não estiver no PDF.
+            Não invente dados. Retorne apenas JSON.
             """
 
             with cliente_gemini(api_key) as client:
                 response = client.models.generate_content(
                     model=modelo_gemini('GEMINI_EXTRACT_MODEL'),
                     contents=[types.Part.from_bytes(data=pdf, mime_type='application/pdf'), prompt],
-                    config=types.GenerateContentConfig(response_mime_type='application/json'),
+                    config=types.GenerateContentConfig(
+                        response_mime_type='application/json', response_json_schema=schema,
+                    ),
                 )
                 dados = json.loads(response.text or '')
-            if not isinstance(dados, dict) or not dados.get('Fornecedor'):
-                raise ValueError('Resposta sem fornecedor.')
         except GEMINI_ERRORS as erro:
             status, mensagem = erro_gemini(erro)
             return JsonResponse({'erro': mensagem}, status=status)
 
+        faltantes = campos_pendentes_nota(dados)
+        if faltantes:
+            return JsonResponse({'erro': 'A leitura ficou incompleta. Confira se o PDF está legível. '
+                                 'Campos pendentes: ' + ', '.join(faltantes) + '.'}, status=422)
         dados['_metadados'] = {'origem': 'Gemini AI'}
         return JsonResponse(dados)
 
@@ -251,6 +310,8 @@ def consultar_entidades_api(request):
         payload = json.loads(request.body.decode('utf-8'))
     except Exception:
         payload = request.POST
+
+    payload = payload.get('dados_extraidos', payload)
 
     # 1. Dados do Fornecedor
     fornecedor_data = payload.get('Fornecedor', {})
@@ -347,12 +408,16 @@ def lancar_movimento_api(request):
     except Exception:
         data = request.POST
 
+    data = data.get('dados_extraidos', data)
+    if campos_pendentes_nota(data):
+        return JsonResponse({'error': 'A nota está incompleta. Extraia os dados novamente antes de lançar.'}, status=422)
+
     try:
         with transaction.atomic():
             # 1. Obter ou Criar FORNECEDOR
             forn_info = data.get('Fornecedor', {})
-            razao_forn = forn_info.get('Razão Social') or forn_info.get('razao_social') or 'FORNECEDOR DIVERSOS'
-            cnpj_forn = forn_info.get('CNPJ') or forn_info.get('cnpj') or '00.000.000/0001-00'
+            razao_forn = forn_info.get('Razão Social') or forn_info.get('razao_social')
+            cnpj_forn = forn_info.get('CNPJ') or forn_info.get('cnpj')
             fantasia_forn = forn_info.get('Fantasia') or forn_info.get('nome_fantasia') or razao_forn
 
             fornecedor = None
@@ -373,22 +438,22 @@ def lancar_movimento_api(request):
 
             # 2. Obter ou Criar FATURADO
             fat_info = data.get('Faturado', {})
-            nome_fat = fat_info.get('Nome Completo') or fat_info.get('nome') or 'FATURADO DIVERSOS'
-            cpf_fat = fat_info.get('CPF') or fat_info.get('cpf') or '000.000.000-00'
+            nome_fat = fat_info.get('Nome Completo') or fat_info.get('nome')
+            cpf_fat = fat_info.get('CPF') or fat_info.get('cpf')
 
             faturado = None
             if fat_info.get('id'):
                 faturado = Pessoa.objects.filter(id=fat_info['id']).first()
-            if not faturado:
+            if not faturado and nome_fat and cpf_fat:
                 faturado = Pessoa.objects.filter(Q(cpf_cnpj=cpf_fat) | Q(razao_social__iexact=nome_fat)).first()
-            if not faturado:
+            if not faturado and nome_fat and cpf_fat:
                 faturado = Pessoa.objects.create(
                     tipo='FATURADO',
                     razao_social=nome_fat.strip(),
                     cpf_cnpj=cpf_fat.strip(),
                     status='ATIVO'
                 )
-            elif faturado.status == 'INATIVO':
+            elif faturado and faturado.status == 'INATIVO':
                 faturado.reativar()
 
             # 3. Obter ou Criar DESPESA (Classificação)
@@ -428,7 +493,7 @@ def lancar_movimento_api(request):
             movimento.classificacoes.add(despesa)
 
             # 5. Criar PARCELA CONTAS
-            vencimento = parse_date_safe(data.get('Data de Vencimento') or data.get('data_vencimento'))
+            vencimento = parse_date_safe(data.get('Data de Vencimento') or data.get('data_vencimento') or data_emissao)
             identificacao_unica = f"NF-{numero_nf}-P1-MOV{movimento.id}"
             
             # Garantir unicidade
@@ -451,7 +516,7 @@ def lancar_movimento_api(request):
                     'movimento_id': movimento.id,
                     'tipo_movimento': movimento.tipo,
                     'fornecedor': f"{fornecedor.razao_social} (ID: {fornecedor.id})",
-                    'faturado': f"{faturado.razao_social} (ID: {faturado.id})",
+                    'faturado': f"{faturado.razao_social} (ID: {faturado.id})" if faturado else None,
                     'classificacao': f"{despesa.descricao} (ID: {despesa.id})",
                     'parcela_identificacao': parcela.identificacao,
                     'valor': str(parcela.valor),
@@ -805,6 +870,8 @@ def contas_api_save(request):
                     p_val = parse_decimal_safe(parc.get('valor'))
                     p_venc = parse_date_safe(parc.get('data_vencimento'))
                     p_ident = parc.get('identificacao') or f"MOV{movimento.id}-P{idx}"
+                    if ParcelaContas.objects.filter(identificacao=p_ident).exists():
+                        raise ValueError('A identificação da parcela já está em uso. Escolha outra ou deixe em branco.')
                     ParcelaContas.objects.create(
                         movimento=movimento,
                         identificacao=p_ident,
@@ -825,6 +892,8 @@ def contas_api_save(request):
 
             return JsonResponse({'sucesso': True, 'success': True, 'message': 'Movimento de Conta salvo com sucesso!', 'mensagem': 'Movimento de Conta salvo com sucesso!', 'id': movimento.id})
 
+    except ValueError as e:
+        return JsonResponse({'error': str(e)}, status=400)
     except Exception as e:
         return JsonResponse({'sucesso': False, 'success': False, 'error': str(e), 'erro': str(e)}, status=500)
 

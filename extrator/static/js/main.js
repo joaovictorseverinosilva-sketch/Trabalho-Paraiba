@@ -214,6 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ── 5. RENDERIZAÇÃO DOS DADOS EXTRAÍDOS ──
     function renderExtractedData(data) {
         currentExtractedData = data;
+        btnLancarBanco.disabled = false;
 
         // Normalização de chaves (suporta Fornecedor e fornecedor)
         const fornecedor = data.Fornecedor || data.fornecedor || {};
@@ -290,6 +291,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: JSON.stringify({ dados_extraidos: data })
             });
 
+            if (!resp.ok) throw new Error('Falha ao consultar cadastros.');
             const resultado = await resp.json();
 
             // Atualiza status do Fornecedor
@@ -307,7 +309,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 statusFaturadoBadge.innerHTML = `<i class="fa-solid fa-check"></i> EXISTE · ID: ${resultado.faturado.id}`;
             } else {
                 statusFaturadoBadge.className = 'badge badge--warning';
-                statusFaturadoBadge.innerHTML = `<i class="fa-solid fa-plus"></i> NÃO EXISTE · Criará novo`;
+                const faturado = data.Faturado;
+                statusFaturadoBadge.textContent = faturado?.["Nome Completo"] && faturado?.CPF
+                    ? 'Não existe · Criará novo'
+                    : 'Dados do destinatário indisponíveis';
             }
 
             // Atualiza status da Despesa
@@ -351,16 +356,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 btnLancarBanco.disabled = false;
                 btnLancarBanco.innerHTML = '<i class="fa-solid fa-bolt"></i> LANÇAR NO BANCO (1 Clique)';
 
-                if (res.sucesso) {
-                    window.showToast('success', 'Lançamento Concluído!', res.mensagem || 'Movimento e parcelas gravados com sucesso.');
+                if (resp.ok && (res.success || res.sucesso)) {
+                    window.showToast('success', 'Lançamento Concluído!', res.mensagem || res.message || 'Movimento e parcelas gravados com sucesso.');
                     
-                    // Reconsulta status do banco
-                    consultarEntidadesBanco(currentExtractedData);
+                    await consultarEntidadesBanco(currentExtractedData);
+                    btnLancarBanco.disabled = true;
 
                     lancamentoStatusBadge.className = 'badge badge--success';
-                    lancamentoStatusBadge.innerHTML = `<i class="fa-solid fa-check-double"></i> Gravado no Banco (ID #${res.movimento_id || ''})`;
+                    lancamentoStatusBadge.innerHTML = `<i class="fa-solid fa-check-double"></i> Gravado no Banco (ID #${res.detalhes?.movimento_id || res.movimento_id || ''})`;
                 } else {
-                    window.showToast('error', 'Falha no Lançamento', res.erro || 'Erro ao persistir no banco.');
+                    window.showToast('error', 'Falha no Lançamento', res.erro || res.error || 'Erro ao persistir no banco.');
                 }
             } catch (err) {
                 btnLancarBanco.disabled = false;

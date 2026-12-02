@@ -556,11 +556,12 @@
 
 .crud-modal-card {
     background: var(--bg-card);
-    width: 100%;
+    width: calc(100% - 2rem);
+    max-height: calc(100dvh - 2rem);
     max-width: 600px;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-xl);
-    overflow: hidden;
+    overflow: auto;
     animation: slideUp 0.3s ease-out;
 }
 

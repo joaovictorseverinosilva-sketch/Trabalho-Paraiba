@@ -455,7 +455,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('contaDataEmissao').value = new Date().toISOString().split('T')[0];
         
         parcelasAtuais = [
-            { numero: 1, identificacao: 'NF-DOC-P1', vencimento: new Date().toISOString().split('T')[0], valor: '' }
+            { numero: 1, identificacao: '', vencimento: new Date().toISOString().split('T')[0], valor: '' }
         ];
         renderParcelasModal();
 
@@ -501,11 +501,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     btnAddParcela.addEventListener('click', () => {
-        const numDoc = document.getElementById('contaNumeroDoc').value.trim() || 'DOC';
         const nextNum = parcelasAtuais.length + 1;
         parcelasAtuais.push({
             numero: nextNum,
-            identificacao: `NF-${numDoc.replace(/[^0-9]/g, '') || '001'}-P${nextNum}`,
+            identificacao: '',
             vencimento: new Date().toISOString().split('T')[0],
             valor: ''
         });
@@ -514,7 +513,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     btnGerarParcelasAuto.addEventListener('click', () => {
         const total = parseFloat(document.getElementById('contaValorTotal').value) || 0;
-        const numDoc = document.getElementById('contaNumeroDoc').value.trim() || 'DOC';
         const count = parcelasAtuais.length || 1;
         if (total <= 0) {
             window.showToast('warning', 'Valor Total', 'Informe o Valor Total da conta antes de distribuir.');
@@ -524,7 +522,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const valorCada = (total / count).toFixed(2);
         parcelasAtuais = parcelasAtuais.map((p, idx) => ({
             ...p,
-            identificacao: `NF-${numDoc.replace(/[^0-9]/g, '') || '001'}-P${idx + 1}`,
             valor: valorCada
         }));
         renderParcelasModal();
@@ -569,7 +566,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             };
         });
         if (parcelasAtuais.length === 0) {
-            parcelasAtuais = [{ numero: 1, identificacao: 'NF-DOC-P1', vencimento: '', valor: item.valor_total }];
+            parcelasAtuais = [{ numero: 1, identificacao: '', vencimento: '', valor: item.valor_total }];
         }
         renderParcelasModal();
 
@@ -593,7 +590,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         rows.forEach((tr, i) => {
             parcelasPayload.push({
                 numero: i + 1,
-                identificacao: tr.querySelector('.parcela-ident-input').value.trim() || `PARC-${i+1}`,
+                identificacao: tr.querySelector('.parcela-ident-input').value.trim(),
                 data_vencimento: tr.querySelector('.parcela-venc-input').value,
                 valor: parseFloat(tr.querySelector('.parcela-val-input').value) || 0
             });
@@ -627,9 +624,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (res.success || res.sucesso) {
                 window.showToast('success', 'Salvo!', res.message || 'Lançamento de conta gravado com sucesso.');
                 fecharModal();
-                carregarDados(false);
+                searchInput.value = '';
+                filtroTipo.value = '';
+                checkInativos.checked = false;
+                carregarDados(true);
             } else {
-                window.showToast('error', 'Falha ao Salvar', res.error || res.erro || 'Erro ao processar.');
+                window.showToast('error', 'Falha ao Salvar', res.error || res.erro || res.error || 'Erro ao processar.');
             }
         } catch (err) {
             btnSalvar.disabled = false;
