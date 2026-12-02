@@ -198,7 +198,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td colspan="5" class="table-empty-state">
                         <i class="fa-regular fa-folder-open"></i>
                         <p>Nenhuma classificação encontrada.</p>
-                        <small>Ajuste os filtros ou clique em TODOS para listar as ativas.</small>
+                        <small>Ajuste os filtros para ver outros registros.</small>
                     </td>
                 </tr>
             `;
@@ -381,6 +381,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+    carregarDados();
 });
 </script>
 {% endblock %}

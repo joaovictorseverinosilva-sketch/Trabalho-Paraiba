@@ -216,7 +216,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td colspan="6" class="table-empty-state">
                         <i class="fa-regular fa-folder-open"></i>
                         <p>Nenhum registro encontrado.</p>
-                        <small>Ajuste os filtros de pesquisa ou clique em TODOS para carregar os registros ativos.</small>
+                        <small>Ajuste os filtros para ver outros registros.</small>
                     </td>
                 </tr>
             `;
@@ -406,6 +406,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+    carregarDados();
 });
 </script>
 {% endblock %}

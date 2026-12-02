@@ -305,7 +305,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.has('tipo')) {
         filtroTipo.value = urlParams.get('tipo');
-        carregarDados(true);
     }
 
     btnBuscar.addEventListener('click', () => carregarDados(false));
@@ -340,6 +339,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const params = new URLSearchParams({
                 q: termo,
                 todos: forcarTodosAtivos ? '1' : '',
+                incluir_inativos: String(checkInativos.checked),
                 sort: ordenacaoAtual.coluna,
                 dir: ordenacaoAtual.direcao
             });
@@ -362,7 +362,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <td colspan="9" class="table-empty-state">
                         <i class="fa-regular fa-folder-open"></i>
                         <p>Nenhuma conta encontrada.</p>
-                        <small>Utilize a barra de pesquisa ou clique em TODOS para listar as contas ativas.</small>
+                        <small>Ajuste os filtros para ver outros registros.</small>
                     </td>
                 </tr>
             `;
@@ -682,6 +682,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         });
     }
+
+    carregarDados();
 });
 </script>
 {% endblock %}

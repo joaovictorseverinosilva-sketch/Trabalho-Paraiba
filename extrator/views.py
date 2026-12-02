@@ -551,12 +551,10 @@ def pessoas_api_list(request):
     sort_col = request.GET.get('sort', 'razao_social')
     sort_dir = request.GET.get('dir', 'asc')
 
-    if not busca and not todos:
-        return JsonResponse({'sucesso': True, 'data': [], 'mensagem': 'Tabela vazia. Utilize a busca ou clique em TODOS para carregar os registros.'})
-
     qs = Pessoa.objects.all()
 
-    if todos == '1':
+    incluir_inativos = request.GET.get('incluir_inativos') == 'true'
+    if todos == '1' or (not busca and not todos and not incluir_inativos):
         qs = qs.filter(status='ATIVO')
     elif busca:
         qs = qs.filter(
@@ -664,12 +662,10 @@ def classificacoes_api_list(request):
     sort_col = request.GET.get('sort', 'descricao')
     sort_dir = request.GET.get('dir', 'asc')
 
-    if not busca and not todos:
-        return JsonResponse({'sucesso': True, 'data': [], 'mensagem': 'Tabela vazia. Utilize a busca ou clique em TODOS para carregar os registros.'})
-
     qs = Classificacao.objects.all()
 
-    if todos == '1':
+    incluir_inativos = request.GET.get('incluir_inativos') == 'true'
+    if todos == '1' or (not busca and not todos and not incluir_inativos):
         qs = qs.filter(status='ATIVO')
     elif busca:
         qs = qs.filter(
@@ -758,12 +754,10 @@ def contas_api_list(request):
     sort_col = request.GET.get('sort', 'data_emissao')
     sort_dir = request.GET.get('dir', 'desc')
 
-    if not busca and not todos:
-        return JsonResponse({'data': [], 'mensagem': 'Tabela vazia. Utilize a busca ou clique em TODOS para carregar os registros.'})
-
     qs = MovimentoContas.objects.select_related('pessoa', 'faturado').prefetch_related('classificacoes', 'parcelas').all()
 
-    if todos == '1':
+    incluir_inativos = request.GET.get('incluir_inativos') == 'true'
+    if todos == '1' or (not busca and not todos and not incluir_inativos):
         qs = qs.filter(status='ATIVO')
     elif busca:
         qs = qs.filter(

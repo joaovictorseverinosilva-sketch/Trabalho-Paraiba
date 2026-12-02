@@ -77,7 +77,7 @@ Layout e UX espelhados nos componentes de CRUD do Farm-Fin:
 #### Regras de Negócio e Layout:
 1. **Exclusão Lógica:** Cadastros nunca são apagados fisicamente (`STATUS = INATIVO`).
 2. **Reativação:** Possibilidade de reativar registros inativos (`STATUS = ATIVO`).
-3. **Tabela Inicialmente Vazia:** A tabela abre vazia e carrega via campo de Busca ou botão **TODOS**.
+3. **Carregamento automático:** Pessoas, Classificações e Contas mostram os registros ativos ao abrir. Use a busca e os filtros para refinar a lista.
 4. **TODOS Carrega Ativos:** O botão "TODOS" lista apenas os registros com `STATUS = ATIVO`.
 5. **Indexação por Coluna:** Cabeçalhos da tabela são clicáveis para ordenação ascendente/descendente com indicadores visuais.
 6. **Busca por Múltiplos Elementos:** Pesquisa simultânea por nome, documento, tipo ou status.
