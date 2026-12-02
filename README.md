@@ -1,21 +1,53 @@
-# NotaVision - Sistema Administrativo-Financeiro (Avaliação N2)
+# NotaVision — Sistema Administrativo-Financeiro
 
-Sistema desenvolvido para atender aos requisitos da **Avaliação N2 (1ª e 2ª Etapas)** do curso da **Universidade de Rio Verde (UniRV)**.
+Projeto acadêmico da Universidade de Rio Verde (UniRV). A N2 cobre a extração
+e o lançamento de notas fiscais. A **Etapa 3 (N3)** acrescenta consultas em
+linguagem natural sobre os dados cadastrados.
 
-> **Design & Interface:** 100% reformulada e espelhada no **Farm-Fin Design System**, implementando arquitetura com **AppShell**, barra lateral retrátil (Sidebar), cabeçalho com Breadcrumbs e Commit Badge, cartões em **Claymorphism** suave, suporte a **Modo Noturno / Claro**, notificações **Toast** e paleta com identidade visual exclusiva do **NotaVision** (Indigo, Violeta, Slate e Esmeralda).
+**[Abrir o NotaVision em produção](https://notavision-paraiba-n3.onrender.com/)**
 
----
+## Etapa 3 (N3) — Consulta RAG
 
-## 📌 Funcionalidades Implementadas
+A tela [Consulta RAG](https://notavision-paraiba-n3.onrender.com/consulta-rag/)
+consulta pessoas, classificações, movimentos de contas e parcelas no banco
+de dados. O sistema recupera até seis registros, envia o contexto ao Gemini
+e exibe a resposta em português junto com os registros recuperados.
 
-### 🔹 1ª Etapa: Extração Inteligente com LLM Gemini / Contingência Local
+| Modo | Como recupera os registros | Peso na Etapa 3 |
+| --- | --- | --- |
+| **Simples** | Busca por palavras-chave, sem diferenciar maiúsculas e acentos. | 25% |
+| **Semântica** | Gera embeddings para a pergunta e os registros e ordena os resultados por similaridade de cosseno. | 35% |
+
+Os embeddings dos registros são reutilizados por até uma hora. Alterações nos
+dados geram uma nova chave de cache. O CPF/CNPJ cadastrado não é incluído no
+contexto da consulta.
+
+### Como testar e reproduzir a entrega
+
+1. Entre no [NotaVision](https://notavision-paraiba-n3.onrender.com/).
+2. Abra a engrenagem, cole sua chave do Google AI Studio e clique em
+   **Testar e salvar**. Aguarde a confirmação da conexão.
+3. Abra **Atividade Acadêmica (N3) → Consulta RAG**.
+4. Pergunte **“Quais classificações de despesas com manutenção estão cadastradas?”**.
+5. Selecione **Simples**, clique em **Consultar** e capture a tela com o resultado.
+6. Repita com **Semântica**. A entrega pede uma captura do retorno de cada modo.
+
+As duas consultas foram executadas em produção com respostas reais do Gemini.
+Ambas identificaram **Manutenção e Operação** entre os registros cadastrados.
+Se estiver usando outro banco de dados, faça uma pergunta sobre um registro
+já cadastrado nessa base.
+
+## Etapas anteriores (N2)
+
+### 🔹 1ª Etapa: Extração de notas fiscais com Gemini
 - **Upload de Notas Fiscais (PDF):** Suporte a DANFE, NF-e de insumos, maquinários e serviços com Drag & Drop intuitivo.
 - **Botão de Teste do Professor:** Carregamento imediato com 1 clique da DANFE de teste (`DANFE_000084682_IGUACU_teste_professor.pdf` - Iguaçu Máquinas Agrícolas Ltda).
-- **Extração com Gemini AI ou Contingência Local:**
+- **Dados extraídos pelo Gemini:**
   - Extração de Emitente/Fornecedor (Razão Social, Nome Fantasia, CNPJ).
   - Extração de Destinatário/Faturado (Nome Completo, CPF/CNPJ).
   - Dados da Nota: Número, Data de Emissão, Data de Vencimento, Valor Total, Parcelas.
   - Classificação inteligente de despesas nas **9 Categorias Oficiais**.
+- **Modo demonstrativo:** Sem chave configurada, a tela apresenta dados de exemplo identificados como demonstração.
 - **Exportação:** Cópia para área de transferência e download estruturado em formato `.JSON`.
 
 ---
@@ -64,61 +96,36 @@ Layout e UX espelhados nos componentes de CRUD do Farm-Fin:
 
 ---
 
-## 🚀 Como Executar o Projeto Localmente
+## Como executar localmente
 
-1. **Pré-requisitos:**
-   - Python 3.11+ instalado.
+Use Python 3.11 ou superior. Na raiz do repositório, instale as dependências,
+aplique as migrações, crie um usuário administrativo local e inicie o Django:
 
-2. **Instalação das dependências:**
-   ```bash
-   pip install -r requirements.txt
-   ```
+```bash
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
 
-3. **Execução das Migrações:**
-   ```bash
-   python manage.py migrate
-   ```
+Abra [o NotaVision local](http://127.0.0.1:8000/) e entre com o usuário criado.
+Configure sua chave Gemini pela engrenagem para testar a extração e a consulta RAG.
 
-4. **Iniciar o Servidor de Desenvolvimento:**
-   ```bash
-   python manage.py runserver
-   ```
+### Configuração no servidor
 
-5. **Acesso:**
-   - Local: `http://127.0.0.1:8000/`
-   - Produção: [https://notavision-paraiba-n3.onrender.com/](https://notavision-paraiba-n3.onrender.com/)
+| Variável | Finalidade |
+| --- | --- |
+| `NOTAVISION_ADMIN_PASSWORD` | Senha do usuário administrativo `admin123` provisionado pela migração. Configure no ambiente do Render antes de iniciar o serviço. |
+| `GEMINI_API_KEY` | Chave opcional do servidor, usada quando o navegador não envia uma chave. |
+| `GEMINI_EXTRACT_MODEL` e `GEMINI_RAG_MODEL` | Modelos de geração. Ambos usam `gemini-3.5-flash-lite` por padrão. |
+| `GEMINI_EMBEDDING_MODEL` | Modelo de embeddings. O padrão é `gemini-embedding-001`. |
 
----
+No Render, o serviço aplica as migrações antes de iniciar o Gunicorn. O plano
+gratuito não tem disco persistente, então alterações no SQLite podem ser perdidas
+em reinicializações ou novos deploys.
 
 ## 📂 Estrutura do Banco de Dados
 - **`Pessoa`**: Razão Social, Nome Fantasia, CPF/CNPJ, Tipo (`FORNECEDOR`, `CLIENTE`, `FATURADO`, `CLIENTE-FORNECEDOR`), Status (`ATIVO`, `INATIVO`).
 - **`Classificacao`**: Tipo (`DESPESA`, `RECEITA`), Descrição, Status (`ATIVO`, `INATIVO`).
 - **`MovimentoContas`**: Tipo (`APAGAR`, `RECEBER`), Nº Documento, Descrição, Data de Emissão, Valor Total, Pessoa (FK), Faturado (FK), Classificações (ManyToMany), Status.
 - **`ParcelaContas`**: Movimento (FK), Identificação Única, Número da Parcela, Valor, Data de Vencimento, Status.
-
-## 3ª etapa (N3) · Consulta RAG
-
-Após entrar no NotaVision, selecione **Consulta RAG** no menu. Cadastre dados em
-**Registrar Contas** ou lance uma nota fiscal para consultar a base pelas duas
-modalidades:
-
-- **Simples** recupera registros que compartilham palavras-chave com a pergunta.
-- **Semântica** usa embeddings do Gemini e ordena registros pela similaridade
-  de cosseno. Os vetores são reutilizados em cache por até uma hora. Uma alteração
-  nos dados do registro gera uma nova chave de cache.
-
-O Gemini elabora a resposta em português com base nos até seis registros
-recuperados e a tela exibe esses registros abaixo da resposta. A consulta
-abrange pessoas, classificações, contas e parcelas. CPF/CNPJ cadastrado não
-é incluído no contexto enviado ao Gemini.
-
-Abra a engrenagem do NotaVision, cole a chave do Google AI Studio e clique em
-**Testar e salvar**. O sistema testa a geração no Gemini antes de salvar a chave
-no navegador. Como alternativa de configuração, defina `GEMINI_API_KEY` no
-ambiente do servidor. Os modelos de geração podem ser configurados por
-`GEMINI_EXTRACT_MODEL` e `GEMINI_RAG_MODEL` (padrão `gemini-3.5-flash-lite`), e
-`GEMINI_EMBEDDING_MODEL` (padrão `gemini-embedding-001`).
-
-Para os prints da entrega, faça uma pergunta que corresponda a um registro
-existente, selecione **Simples** e capture a resposta com as fontes.
-Repita a consulta no modo **Semântica** e capture a segunda resposta.
