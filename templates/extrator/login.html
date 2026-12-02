@@ -675,23 +675,10 @@
                             passInput.select();
                         }
                     } catch (err) {
-                        // Fallback estrito: só permite as credenciais oficiais da avaliação N2
-                        var isStrictValid = (u.toLowerCase() === 'admin@unirv.edu.br' || u.toLowerCase() === 'admin') && p === 'admin@unirv.edu.br';
-                        if (isStrictValid) {
-                            var fakeToken = 'notavision_session_' + Date.now();
-                            localStorage.setItem('AUTH_TOKEN', fakeToken);
-                            localStorage.setItem('AUTH_USER', JSON.stringify({
-                                username: u,
-                                email: u.includes('@') ? u : 'admin@notavision.com',
-                                role: 'Administrador'
-                            }));
-                            window.location.href = '/sistema/';
-                        } else {
-                            btn.innerHTML = origHtml;
-                            btn.disabled = false;
-                            errorText.textContent = 'Credenciais incorretas! Verifique o e-mail/usuário e a senha informada.';
-                            errorAlert.style.display = 'block';
-                        }
+                        btn.innerHTML = origHtml;
+                        btn.disabled = false;
+                        errorText.textContent = 'Falha na comunicação com o servidor. Tente novamente.';
+                        errorAlert.style.display = 'block';
                     }
                 });
             }
