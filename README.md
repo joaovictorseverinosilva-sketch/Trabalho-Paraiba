@@ -112,9 +112,11 @@ recuperados e a tela exibe esses registros abaixo da resposta. A consulta
 abrange pessoas, classificações, contas e parcelas. CPF/CNPJ cadastrado não
 é incluído no contexto enviado ao Gemini.
 
-Configure a chave Gemini pelo ícone de engrenagem do NotaVision ou defina
-`GEMINI_API_KEY` no ambiente do servidor. Opcionalmente, ajuste
-`GEMINI_RAG_MODEL` (padrão `gemini-3.5-flash-lite`) e
+Abra a engrenagem do NotaVision, cole a chave do Google AI Studio e clique em
+**Testar e salvar**. O sistema testa a geração no Gemini antes de salvar a chave
+no navegador. Como alternativa de configuração, defina `GEMINI_API_KEY` no
+ambiente do servidor. Os modelos de geração podem ser configurados por
+`GEMINI_EXTRACT_MODEL` e `GEMINI_RAG_MODEL` (padrão `gemini-3.5-flash-lite`), e
 `GEMINI_EMBEDDING_MODEL` (padrão `gemini-embedding-001`).
 
 Para os prints da entrega, faça uma pergunta que corresponda a um registro

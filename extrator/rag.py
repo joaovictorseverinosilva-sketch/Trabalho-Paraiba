@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from django.core.cache import cache
 from google.genai import types
 
+from .gemini import modelo_gemini
 from .models import Classificacao, MovimentoContas, ParcelaContas, Pessoa
 
 
@@ -130,7 +131,7 @@ def gerar_resposta(client, pergunta, fontes):
         {'fonte': fonte.titulo, 'registro': fonte.dados} for fonte in fontes
     ]
     resultado = client.models.generate_content(
-        model=os.getenv('GEMINI_RAG_MODEL', 'gemini-3.5-flash-lite'),
+        model=modelo_gemini('GEMINI_RAG_MODEL'),
         config=types.GenerateContentConfig(
             system_instruction=(
                 'Você é o assistente administrativo do NotaVision. Responda em português '

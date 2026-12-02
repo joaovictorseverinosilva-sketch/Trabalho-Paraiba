@@ -1,17 +1,9 @@
-import logging
-import os
-
-import httpx
-
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
-from google import genai
-from google.genai.errors import APIError
 
+from .gemini import GEMINI_ERRORS, chave_gemini, cliente_gemini, erro_gemini
 from .rag import busca_semantica, busca_simples, fontes_do_banco, gerar_resposta
-
-logger = logging.getLogger(__name__)
 
 
 @login_required(login_url='login')
@@ -23,10 +15,7 @@ def consulta_rag(request):
         pergunta = request.POST.get('pergunta', '').strip()
         modo = request.POST.get('modo', '')
         contexto.update(pergunta=pergunta, modo=modo)
-        chave = (
-            os.getenv('GEMINI_API_KEY', '').strip()
-            or request.headers.get('X-Gemini-Key', '').strip()
-        )
+        chave = chave_gemini(request)
         if not pergunta or len(pergunta) > 1000 or modo not in ('simples', 'semantica'):
             contexto['erro'] = 'Digite uma pergunta de até 1.000 caracteres e selecione um modo válido.'
             status = 400
@@ -36,7 +25,7 @@ def consulta_rag(request):
         else:
             try:
                 fontes = list(fontes_do_banco())
-                with genai.Client(api_key=chave, http_options={'timeout': 30000}) as client:
+                with cliente_gemini(chave) as client:
                     if modo == 'simples':
                         recuperadas = busca_simples(pergunta, fontes)
                     else:
@@ -46,8 +35,6 @@ def consulta_rag(request):
                         contexto['fontes'] = recuperadas
                     else:
                         contexto['aviso'] = 'Nenhum registro relevante encontrado para esta pergunta.'
-            except (APIError, httpx.RequestError, ValueError) as erro:
-                logger.warning('Falha na consulta Gemini (%s).', type(erro).__name__)
-                contexto['erro'] = 'O Gemini não retornou o resultado. Confira a chave e a cota e tente novamente.'
-                status = 502
+            except GEMINI_ERRORS as erro:
+                status, contexto['erro'] = erro_gemini(erro)
     return render(request, 'extrator/rag.html', contexto, status=status)

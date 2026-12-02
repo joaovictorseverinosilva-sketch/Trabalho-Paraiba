@@ -1,17 +1,18 @@
 from django.shortcuts import render, get_object_or_404
 from django.http import JsonResponse
-from django.core.files.storage import FileSystemStorage
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
+from django.views.decorators.http import require_POST
+from google.genai import types
 from django.db import transaction
 from django.db.models import Q
 from decimal import Decimal
-import os
 import re
 import json
 from datetime import datetime
 
+from .gemini import GEMINI_ERRORS, chave_gemini, cliente_gemini, erro_gemini, modelo_gemini
 from .models import Pessoa, Classificacao, MovimentoContas, ParcelaContas
 
 # --- HELPER FUNCTIONS ---
@@ -108,7 +109,31 @@ def api_auth_logout(request):
     return JsonResponse({'success': True})
 
 def api_status(request):
-    return JsonResponse({'has_gemini_key': False})
+    return JsonResponse({'has_gemini_key': bool(chave_gemini(request))})
+
+
+@require_POST
+def validar_gemini(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({'erro': 'Entre no NotaVision para testar a conexão.'}, status=401)
+    chave = chave_gemini(request)
+    if not chave:
+        return JsonResponse({'erro': 'Informe a chave do Google AI Studio.'}, status=400)
+    if not chave.isascii() or len(chave) > 512 or any(c.isspace() for c in chave):
+        return JsonResponse({'erro': 'Cole somente a chave do Google AI Studio.'}, status=400)
+    try:
+        modelos = dict.fromkeys(modelo_gemini(nome) for nome in (
+            'GEMINI_EXTRACT_MODEL', 'GEMINI_RAG_MODEL',
+        ))
+        with cliente_gemini(chave) as client:
+            for modelo in modelos:
+                resposta = client.models.generate_content(model=modelo, contents='Responda apenas OK.')
+                if not resposta.text:
+                    raise ValueError('Resposta vazia.')
+    except GEMINI_ERRORS as erro:
+        status, mensagem = erro_gemini(erro)
+        return JsonResponse({'erro': mensagem}, status=status)
+    return JsonResponse({'ok': True})
 
 def git_info_api(request):
     from .context_processors import get_git_commit_info
@@ -118,14 +143,8 @@ def git_info_api(request):
 def extrair_dados(request):
     if request.method == 'POST' and request.FILES.get('pdf_file'):
         pdf_file = request.FILES['pdf_file']
-        api_key = request.headers.get('X-Gemini-Key', '').strip()
-        if not api_key:
-            api_key = request.POST.get('api_key', '').strip()
-        
-        fs = FileSystemStorage()
-        filename = fs.save(pdf_file.name, pdf_file)
-        filepath = fs.path(filename)
-        
+        api_key = chave_gemini(request)
+
         # Modo heurístico / exemplo
         if not api_key:
             import time
@@ -177,15 +196,14 @@ def extrair_dados(request):
                     },
                     "_metadados": {"origem": "Processamento Local (Modo Demonstrativo)"}
                 }
-            if os.path.exists(filepath):
-                os.remove(filepath)
             return JsonResponse(dados)
-            
+
+        if pdf_file.size > 15 * 1024 * 1024:
+            return JsonResponse({'erro': 'Envie um PDF de até 15 MB.'}, status=413)
+        pdf = pdf_file.read()
+        if not pdf.startswith(b'%PDF-'):
+            return JsonResponse({'erro': 'O arquivo enviado não é um PDF válido.'}, status=400)
         try:
-            from google import genai
-            client = genai.Client(api_key=api_key)
-            uploaded_file = client.files.upload(file=filepath)
-            
             prompt = """
             Analise a nota fiscal em anexo e extraia os seguintes dados em formato JSON estrito:
             - Fornecedor: (Razão Social, Fantasia, CNPJ)
@@ -196,55 +214,28 @@ def extrair_dados(request):
             - Quantidade de Parcelas
             - Data de Vencimento
             - Valor Total
-            - CLASSIFICAÇÃO: Interprete a despesa com base nos produtos usando uma destas categorias: 
+            - CLASSIFICAÇÃO: Interprete a despesa com base nos produtos usando uma destas categorias:
               "INSUMOS AGRÍCOLAS", "MANUTENÇÃO E OPERAÇÃO", "RECURSOS HUMANOS", "SERVIÇOS OPERACIONAIS", "INFRAESTRUTURA E UTILIDADES", "ADMINISTRATIVAS", "SEGUROS E PROTEÇÃO", "IMPOSTOS E TAXAS", "INVESTIMENTOS". (Retorne como um objeto: {"categoria": "...", "termos_detectados": ["..."]})
 
             Retorne APENAS o JSON válido.
             """
-            
-            response = client.models.generate_content(
-                model='gemini-1.5-pro',
-                contents=[uploaded_file, prompt]
-            )
-            json_text = response.text.replace('```json', '').replace('```', '').strip()
-            dados = json.loads(json_text)
-            
-            os.remove(filepath)
-            client.files.delete(name=uploaded_file.name)
-            
-            dados['_metadados'] = {"origem": "Gemini AI"}
-            return JsonResponse(dados)
-        
-        except Exception as e:
-            if os.path.exists(filepath):
-                os.remove(filepath)
-            dados_fallback = {
-                "Fornecedor": {
-                    "Razão Social": "IGUAÇU MAQUINAS LTDA", 
-                    "Fantasia": "Iguaçu Máquinas", 
-                    "CNPJ": "11.111.111/0001-00"
-                },
-                "Faturado": {
-                    "Nome Completo": "BELTRANO DA SILVA", 
-                    "CPF": "999.999.999-99"
-                },
-                "Número da Nota Fiscal": "000084682", 
-                "Data de Emissão": "19/09/2026",
-                "Descrição dos Produtos": "GRAXA DE POLIUREIA, ANEL O, KIT DA BUCHA, APOIO, ROLAMENTOS, ESTOPA, PANO PARA LIMPEZA",
-                "Quantidade de Parcelas": 1, 
-                "Data de Vencimento": "17/10/2026",
-                "Valor Total": "3086.75", 
-                "CLASSIFICAÇÃO": {
-                    "categoria": "MANUTENÇÃO E OPERAÇÃO", 
-                    "termos_detectados": ["Graxa", "Rolamentos", "Peças"]
-                },
-                "_metadados": {
-                    "origem": "Processamento Local (Contingência)", 
-                    "api_error": str(e)
-                }
-            }
-            return JsonResponse(dados_fallback)
-            
+
+            with cliente_gemini(api_key) as client:
+                response = client.models.generate_content(
+                    model=modelo_gemini('GEMINI_EXTRACT_MODEL'),
+                    contents=[types.Part.from_bytes(data=pdf, mime_type='application/pdf'), prompt],
+                    config=types.GenerateContentConfig(response_mime_type='application/json'),
+                )
+                dados = json.loads(response.text or '')
+            if not isinstance(dados, dict) or not dados.get('Fornecedor'):
+                raise ValueError('Resposta sem fornecedor.')
+        except GEMINI_ERRORS as erro:
+            status, mensagem = erro_gemini(erro)
+            return JsonResponse({'erro': mensagem}, status=status)
+
+        dados['_metadados'] = {'origem': 'Gemini AI'}
+        return JsonResponse(dados)
+
     return JsonResponse({'error': 'Método inválido ou arquivo ausente'}, status=400)
 
 

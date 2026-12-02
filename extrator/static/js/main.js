@@ -176,9 +176,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const formData = new FormData();
         formData.append('pdf_file', currentFile);
         const userGeminiKey = localStorage.getItem('GEMINI_API_KEY') || '';
-        if (userGeminiKey) {
-            formData.append('api_key', userGeminiKey);
-        }
 
         try {
             const response = await fetch('/extrair/', {
@@ -192,14 +189,18 @@ document.addEventListener('DOMContentLoaded', () => {
             processingCard.style.display = 'none';
             btnExtrairDados.disabled = false;
 
-            if (data.sucesso || data.Fornecedor || data.fornecedor) {
+            if (response.ok && (data.sucesso || data.Fornecedor || data.fornecedor)) {
                 renderExtractedData(data);
-                window.showToast('success', 'Extração Concluída', 'Dados extraídos e classificados com sucesso!');
+                if (data._metadados?.origem === 'Gemini AI') {
+                    window.showToast('success', 'Extração Concluída', 'Dados extraídos pelo Gemini.');
+                } else {
+                    window.showToast('info', 'Modo demonstrativo', 'Exibindo dados de exemplo. Configure uma chave Gemini para extrair o PDF.');
+                }
                 
                 // Realiza automaticamente a consulta no banco de dados (2ª Etapa)
                 consultarEntidadesBanco(data);
             } else {
-                window.showToast('error', 'Falha na Extração', data.erro || 'Não foi possível extrair os dados da nota.');
+                window.showToast('error', 'Falha na Extração', data.erro || data.error || 'Não foi possível extrair os dados da nota.');
             }
         } catch (err) {
             clearInterval(timerInterval);
