@@ -77,14 +77,6 @@ def api_auth_login(request):
         if user_by_email:
             user = authenticate(request, username=user_by_email.username, password=password)
 
-    # 3. Credenciais Oficiais N2 (conforme Readme.txt da Avaliação):
-    # Usuário: admin@unirv.edu.br ou admin | Senha: admin@unirv.edu.br
-    if not user:
-        if username.lower() in ['admin@unirv.edu.br', 'admin'] and password == 'admin@unirv.edu.br':
-            user = User.objects.filter(username__in=['admin@unirv.edu.br', 'admin']).first()
-            if not user:
-                user = User.objects.create_superuser('admin@unirv.edu.br', 'admin@unirv.edu.br', 'admin@unirv.edu.br')
-
     if user:
         login(request, user)
         token = f"notavision_session_{user.id}_{int(datetime.now().timestamp())}"
