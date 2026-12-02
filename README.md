@@ -95,3 +95,28 @@ Layout e UX espelhados nos componentes de CRUD do Farm-Fin:
 - **`Classificacao`**: Tipo (`DESPESA`, `RECEITA`), Descrição, Status (`ATIVO`, `INATIVO`).
 - **`MovimentoContas`**: Tipo (`APAGAR`, `RECEBER`), Nº Documento, Descrição, Data de Emissão, Valor Total, Pessoa (FK), Faturado (FK), Classificações (ManyToMany), Status.
 - **`ParcelaContas`**: Movimento (FK), Identificação Única, Número da Parcela, Valor, Data de Vencimento, Status.
+
+## 3ª etapa (N3) · Consulta RAG
+
+Após entrar no NotaVision, selecione **Consulta RAG** no menu. Cadastre dados em
+**Registrar Contas** ou lance uma nota fiscal para consultar a base pelas duas
+modalidades:
+
+- **Simples** recupera registros que compartilham palavras-chave com a pergunta.
+- **Semântica** usa embeddings do Gemini e ordena registros pela similaridade
+  de cosseno. Os vetores são reutilizados em cache por até uma hora. Uma alteração
+  nos dados do registro gera uma nova chave de cache.
+
+O Gemini elabora a resposta em português com base nos até seis registros
+recuperados e a tela exibe esses registros abaixo da resposta. A consulta
+abrange pessoas, classificações, contas e parcelas. CPF/CNPJ cadastrado não
+é incluído no contexto enviado ao Gemini.
+
+Configure a chave Gemini pelo ícone de engrenagem do NotaVision ou defina
+`GEMINI_API_KEY` no ambiente do servidor. Opcionalmente, ajuste
+`GEMINI_RAG_MODEL` (padrão `gemini-3.5-flash-lite`) e
+`GEMINI_EMBEDDING_MODEL` (padrão `gemini-embedding-001`).
+
+Para os prints da entrega, faça uma pergunta que corresponda a um registro
+existente, selecione **Simples** e capture a resposta com as fontes.
+Repita a consulta no modo **Semântica** e capture a segunda resposta.

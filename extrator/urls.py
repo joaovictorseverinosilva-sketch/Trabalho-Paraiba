@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from .rag_views import consulta_rag
 
 urlpatterns = [
     # Autenticação e Dashboard / Extração
@@ -7,6 +8,7 @@ urlpatterns = [
     path('login.html', views.login_page, name='login_html'),
     path('api/auth/login/', views.api_auth_login, name='api_auth_login'),
     path('api/auth/logout/', views.api_auth_logout, name='api_auth_logout'),
+    path('consulta-rag/', consulta_rag, name='consulta_rag'),
     path('sistema/', views.index, name='index'),
     path('extrair/', views.extrair_dados, name='extrair_dados'),
     path('api/extract', views.extrair_dados, name='api_extract_v2'),

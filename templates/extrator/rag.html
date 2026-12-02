@@ -1,0 +1,62 @@
+{% extends "extrator/base.html" %}
+{% load static %}
+{% block title %}Consulta RAG | NotaVision{% endblock %}
+{% block breadcrumb_section %}Atividades acadêmicas{% endblock %}
+{% block breadcrumb_current %}Consulta RAG{% endblock %}
+{% block extra_css %}
+<style>
+    .rag-page { max-width: 58rem; margin: 0 auto; }
+    .rag-panel { padding: clamp(1rem, 3vw, 2rem); margin: 1.25rem 0; }
+    .rag-form { display: grid; gap: .65rem; }
+    .rag-form textarea, .rag-form select {
+        width: 100%; padding: .7rem; border: 1px solid #8089a6;
+        border-radius: .65rem; color: inherit; background: transparent;
+    }
+    .rag-form option { color: #1e293b; background: #fff; }
+    .rag-form button { justify-self: start; }
+    .rag-panel h2, .rag-panel h3 { margin-bottom: .65rem; }
+    .rag-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .rag-sources { padding-inline-start: 1.25rem; }
+    .rag-sources li { margin-block: .65rem; overflow-wrap: anywhere; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="rag-page">
+    <h1>Consulta RAG</h1>
+    <p>Pergunte sobre pessoas, classificações, contas e parcelas cadastradas.</p>
+    <div class="clay-card rag-panel">
+        <form id="rag-form" class="rag-form" method="post" action="{% url 'consulta_rag' %}">
+            {% csrf_token %}
+            <label for="rag-pergunta">Pergunta</label>
+            <textarea id="rag-pergunta" name="pergunta" required maxlength="1000" rows="3"
+                      placeholder="Ex.: Qual é o vencimento da parcela da NF 84682?">{{ pergunta }}</textarea>
+            <label for="rag-modo">Modo de busca</label>
+            <select id="rag-modo" name="modo">
+                <option value="simples" {% if modo == 'simples' %}selected{% endif %}>Simples · palavras-chave</option>
+                <option value="semantica" {% if modo == 'semantica' %}selected{% endif %}>Semântica · embeddings</option>
+            </select>
+            <button class="btn btn-primary" type="submit">Consultar</button>
+        </form>
+    </div>
+    <div id="rag-result" aria-live="polite">
+        {% if erro or aviso %}
+        <p class="clay-card rag-panel" role="{% if erro %}alert{% else %}status{% endif %}">{% if erro %}{{ erro }}{% else %}{{ aviso }}{% endif %}</p>
+        {% endif %}
+        {% if resposta %}
+        <section class="clay-card rag-panel" aria-labelledby="rag-heading">
+            <h2 id="rag-heading">Resposta · {% if modo == 'semantica' %}Busca semântica{% else %}Busca simples{% endif %}</h2>
+            <p class="rag-answer">{{ resposta }}</p>
+            <h3>Registros recuperados</h3>
+            <ul class="rag-sources">
+                {% for fonte in fontes %}
+                <li><strong>{{ fonte.titulo }}</strong> · {{ fonte.dados }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/rag.js' %}" defer></script>
+{% endblock %}
